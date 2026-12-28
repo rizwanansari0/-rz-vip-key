@@ -1,5 +1,8 @@
 {
   "cleanUrls": true,
+  "rewrites": [
+    { "source": "/rizwan-admin-panel", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
