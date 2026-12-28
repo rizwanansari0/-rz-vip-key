@@ -1,18 +1,12 @@
-# RZ SHADOW GAMER — Real Vercel Key Website
+# RZ SHADOW GAMER — Real One-Time Token Key Website (Vercel)
 
-## Files Included
-- `index.html` — Main public key generator website (no Settings icon, hidden footer `Admin` lock link, 12H validity, anti-bypass timer + session check)
-- `api/auth.js` — Real server-side Admin Login API (uses Vercel Environment Variables)
-- `api/key.js` — Real server-side Key Generator API (generates signed keys)
-- `vercel.json` — Vercel hosting config
+## Vercel Environment Variables (Required)
+Go to **Vercel → Project Settings → Environment Variables** and add:
+- `VPLINK_API_KEY` = your vplink.in API Token (from Tools → Developers API)
+- `KEY_SECRET` = any random long secret text (example: `rz_super_secret_2026_x9k2`)
+- `ADMIN_USER` = `rzshadowgamer`
+- `ADMIN_PASS` = your strong password
+- `KEY_VALID_HOURS` = `12` (optional, default 12)
+- `MIN_WAIT_SECONDS` = `12` (optional, default 12)
 
-## GitHub + Vercel Deploy Steps (₹0 Free)
-1. Unzip this folder.
-2. Create a new **GitHub repository** and upload all files (`index.html`, `vercel.json`, and the `api/` folder).
-3. Open **Vercel** → **Add New Project** → Import your GitHub repo.
-4. Before or after clicking Deploy, go to **Project Settings → Environment Variables** and add:
-   - `ADMIN_USER` = `rzshadowgamer`
-   - `ADMIN_PASS` = your strong password (recommended to change from what was shared in chat!)
-   - `KEY_SECRET` = any random long secret text (for key signing)
-5. Redeploy once. Open `https://your-site.vercel.app/#admin` to log into the Admin Panel and add your `vplink.in` + Instagram links!
-6. In `vplink.in`, shorten `https://your-site.vercel.app/?unlocked=1` as your destination URL.
+After adding variables, click **Deployments → Redeploy**.

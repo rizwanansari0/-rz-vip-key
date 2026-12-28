@@ -881,23 +881,41 @@
       logLine("CLIPBOARD_COPY: access key copied", "text-emerald-300");
     }
 
-    function handleGenerateAccess() {
+    async function handleGenerateAccess() {
       document.getElementById("bypass-banner").classList.add("hidden");
       const btn = document.getElementById("generate-btn");
 
-      // Record anti-bypass session start time + nonce
+      // Record local anti-bypass session start time + nonce
       const gateSession = {
         nonce: randomCode(12),
         startedAt: Date.now()
       };
       safeSet(STORAGE_KEY_GATE, JSON.stringify(gateSession));
 
+      // On Vercel: call /api/start to generate a BRAND-NEW one-time vplink.in link!
+      if (window.location.protocol.startsWith("http")) {
+        btn.disabled = true;
+        logLine("VPLINK_API: generating one-time link...", "text-cyan-300");
+        try {
+          const res = await fetch("/api/start", { method: "POST" });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.shortUrl && data.shortUrl.startsWith("http")) {
+              logLine("VPLINK_READY: redirecting to verification...", "text-emerald-300");
+              setTimeout(() => { window.open(data.shortUrl, "_self"); }, 250);
+              return;
+            }
+          }
+        } catch {}
+        btn.disabled = false;
+      }
+
       if (config.vplinkUrl && config.vplinkUrl.trim().startsWith("http")) {
         logLine("VPLINK_REDIRECT: opening verification gate...", "text-cyan-300");
         btn.disabled = true;
         setTimeout(() => {
           window.open(config.vplinkUrl.trim(), "_self");
-        }, 450);
+        }, 400);
         return;
       }
 
@@ -1033,29 +1051,44 @@
         } catch {}
       }
 
-      // Check anti-bypass validation on return from vplink.in (?unlocked=1)
-      if (!restored && (params.get("unlocked") === "1" || params.get("verified") === "true" || params.get("key") === "ready")) {
-        const rawGate = safeGet(STORAGE_KEY_GATE);
-        const minWait = Math.max(0, parseInt(config.minWaitSeconds, 10) || 0) * 1000;
-        let verified = false;
-
-        if (rawGate) {
-          try {
-            const gate = JSON.parse(rawGate);
-            if (gate && gate.startedAt && (Date.now() - gate.startedAt) >= minWait) {
-              verified = true;
+      // 1. Dynamic one-time token return from vplink.in API (?t=...)
+      const oneTimeToken = params.get("t");
+      if (!restored && oneTimeToken) {
+        // Immediately strip the token from the browser URL bar so nobody can copy it!
+        try { window.history.replaceState({}, document.title, window.location.pathname); } catch {}
+        logLine("VERIFY_TOKEN: checking one-time signature...", "text-cyan-300");
+        fetch("/api/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: oneTimeToken })
+        })
+          .then(r => r.json())
+          .then(data => {
+            if (data && data.ok && data.key) {
+              safeSet(STORAGE_KEY_DATA, JSON.stringify({ key: data.key, expiresAt: data.expiresAt }));
+              safeRemove(STORAGE_KEY_GATE);
+              document.getElementById("key-value").textContent = data.key;
+              setStage("key");
+              startCountdown(data.expiresAt);
+              logLine(`KEY_GRANTED: ${data.key} (${data.validHours || 12}h valid)`, "text-emerald-300");
+            } else {
+              document.getElementById("bypass-banner").classList.remove("hidden");
+              document.getElementById("bypass-desc").textContent = (data && data.error) || "Link expired or already used.";
+              setStage("generate");
+              logLine("TOKEN_REJECTED: link expired or reused", "text-red-400");
             }
-          } catch {}
-        }
-
-        if (verified) {
-          setStage("unlock");
-          logLine("VPLINK_RETURN_OK: handshake verified!", "text-emerald-300");
-        } else {
-          document.getElementById("bypass-banner").classList.remove("hidden");
-          setStage("generate");
-          logLine("BYPASS_BLOCKED: missing session or wait time", "text-red-400");
-        }
+          })
+          .catch(() => {
+            document.getElementById("bypass-banner").classList.remove("hidden");
+            setStage("generate");
+            logLine("VERIFY_ERROR: server check failed", "text-red-400");
+          });
+      } else if (!restored && (params.get("unlocked") === "1" || params.get("verified") === "true" || params.get("key") === "ready")) {
+        // 2. Always block direct ?unlocked=1 bypass attempts!
+        try { window.history.replaceState({}, document.title, window.location.pathname); } catch {}
+        document.getElementById("bypass-banner").classList.remove("hidden");
+        setStage("generate");
+        logLine("BYPASS_BLOCKED: one-time token required", "text-red-400");
       }
 
       // Open Admin Login ONLY on secret URL path /rizwan-admin-panel
