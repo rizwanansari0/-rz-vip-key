@@ -24,6 +24,14 @@ function randomBlock(len) {
   return out;
 }
 
+function firebaseUrl(path) {
+  const base = (process.env.FIREBASE_DB_URL || "").trim().replace(/\/+$/, "");
+  if (!base) return "";
+  const auth = (process.env.FIREBASE_DB_SECRET || "").trim();
+  const suffix = auth ? `?auth=${encodeURIComponent(auth)}` : "";
+  return `${base}/${path}.json${suffix}`;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
@@ -37,15 +45,12 @@ module.exports = async function handler(req, res) {
   const { token = "" } = req.body || {};
   const cookies = parseCookies(req.headers.cookie || "");
   const gateCookie = cookies.rz_gate || "";
-
-  // Always clear the one-time cookie immediately after any check attempt
   const clearCookie = "rz_gate=; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=0";
 
   if (!token || typeof token !== "string") {
     return res.status(403).json({ ok: false, error: "Missing verification token." });
   }
 
-  // Must match the HttpOnly cookie issued to this browser when Generate Access was clicked
   if (!gateCookie || gateCookie !== token) {
     res.setHeader("Set-Cookie", clearCookie);
     return res.status(403).json({ ok: false, error: "Link expired or already used." });
@@ -64,7 +69,6 @@ module.exports = async function handler(req, res) {
     return res.status(403).json({ ok: false, error: "Corrupted token." });
   }
 
-  // Verify HMAC signature
   const expectedSig = crypto
     .createHmac("sha256", secret)
     .update(`${nonce}.${startedAtStr}`)
@@ -76,7 +80,6 @@ module.exports = async function handler(req, res) {
     return res.status(403).json({ ok: false, error: "Invalid token signature." });
   }
 
-  // Check expiry (15 minutes) and minimum wait time
   const elapsed = Date.now() - startedAt;
   if (elapsed > 15 * 60 * 1000) {
     res.setHeader("Set-Cookie", clearCookie);
@@ -86,12 +89,32 @@ module.exports = async function handler(req, res) {
     return res.status(403).json({ ok: false, error: "Please complete the verification step first." });
   }
 
-  // Consume one-time token!
   res.setHeader("Set-Cookie", clearCookie);
 
   const key = `${prefix}-${randomBlock(4)}-${randomBlock(4)}`;
-  const expiresAt = Date.now() + validHours * 3600000;
+  const createdAt = Date.now();
+  const expiresAt = createdAt + validHours * 3600000;
   const keySig = crypto.createHmac("sha256", secret).update(`${key}:${expiresAt}`).digest("hex").slice(0, 16);
+
+  // Save real key record to Firebase Realtime Database for 1 Key = 1 Device lock
+  const dbUrl = firebaseUrl(`keys/${key}`);
+  if (dbUrl) {
+    try {
+      await fetch(dbUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          key,
+          createdAt,
+          expiresAt,
+          validHours,
+          deviceId: null
+        })
+      });
+    } catch (err) {
+      // Do not break key generation if DB is temporarily unreachable
+    }
+  }
 
   return res.status(200).json({ ok: true, key, expiresAt, validHours, signature: keySig });
 };
