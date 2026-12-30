@@ -6,6 +6,10 @@ function firebaseUrl(path) {
   return `${base}/${path}.json${suffix}`;
 }
 
+function safeDbKey(str) {
+  return String(str).replace(/[.#$\[\]\/]/g, "_").slice(0, 128);
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -24,6 +28,7 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ ok: false, error: "Key and deviceId are required." });
   }
 
+  const banUrl = firebaseUrl(`bannedDevices/${encodeURIComponent(safeDbKey(cleanDevice))}`);
   const dbUrl = firebaseUrl(`keys/${encodeURIComponent(cleanKey)}`);
   if (!dbUrl) {
     return res.status(503).json({
@@ -33,6 +38,21 @@ module.exports = async function handler(req, res) {
   }
 
   try {
+    // 1. Check Global Device Ban List first
+    if (banUrl) {
+      const banRes = await fetch(banUrl);
+      if (banRes.ok) {
+        const banRecord = await banRes.json();
+        if (banRecord && banRecord.banned) {
+          return res.status(403).json({
+            ok: false,
+            error: "This device has been banned by the Admin."
+          });
+        }
+      }
+    }
+
+    // 2. Check key exists
     const getRes = await fetch(dbUrl);
     if (!getRes.ok) {
       return res.status(502).json({ ok: false, error: "Database read failed." });
@@ -49,7 +69,7 @@ module.exports = async function handler(req, res) {
 
     const mode = record.deviceMode || "single";
 
-    // Unlimited devices mode -> always allow while unexpired!
+    // Unlimited devices mode
     if (mode === "unlimited") {
       return res.status(200).json({
         ok: true,
@@ -104,7 +124,7 @@ module.exports = async function handler(req, res) {
       ok: false,
       error: "This key is already locked to another device!"
     });
-  } catch (err) {
+  } catch {
     return res.status(500).json({ ok: false, error: "Verification server error." });
   }
 };
