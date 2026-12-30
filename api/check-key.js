@@ -11,9 +11,7 @@ module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
-  if (req.method === "OPTIONS") {
-    return res.status(200).end();
-  }
+  if (req.method === "OPTIONS") return res.status(200).end();
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "Method not allowed" });
   }
@@ -46,10 +44,25 @@ module.exports = async function handler(req, res) {
     }
 
     if (Date.now() > Number(record.expiresAt)) {
-      return res.status(403).json({ ok: false, error: "Key expired! Please generate a new 12-hour key." });
+      return res.status(403).json({ ok: false, error: "Key expired! Please generate a new key." });
     }
 
-    // First device activates & locks the key to this deviceId!
+    const mode = record.deviceMode || "single";
+
+    // Unlimited devices mode -> always allow while unexpired!
+    if (mode === "unlimited") {
+      return res.status(200).json({
+        ok: true,
+        valid: true,
+        deviceMode: "unlimited",
+        key: cleanKey,
+        expiresAt: record.expiresAt,
+        validDays: record.validDays || null,
+        validHours: record.validHours || null
+      });
+    }
+
+    // Single device mode (1 Key = 1 Device lock)
     if (!record.deviceId) {
       const patchRes = await fetch(dbUrl, {
         method: "PATCH",
@@ -66,25 +79,27 @@ module.exports = async function handler(req, res) {
         ok: true,
         valid: true,
         boundNow: true,
+        deviceMode: "single",
         key: cleanKey,
         expiresAt: record.expiresAt,
-        validHours: record.validHours || 12
+        validDays: record.validDays || null,
+        validHours: record.validHours || null
       });
     }
 
-    // Same device returning -> allow!
     if (record.deviceId === cleanDevice) {
       return res.status(200).json({
         ok: true,
         valid: true,
         boundNow: false,
+        deviceMode: "single",
         key: cleanKey,
         expiresAt: record.expiresAt,
-        validHours: record.validHours || 12
+        validDays: record.validDays || null,
+        validHours: record.validHours || null
       });
     }
 
-    // Different device -> BLOCK!
     return res.status(403).json({
       ok: false,
       error: "This key is already locked to another device!"

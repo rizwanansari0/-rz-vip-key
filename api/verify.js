@@ -108,7 +108,8 @@ module.exports = async function handler(req, res) {
           createdAt,
           expiresAt,
           validHours,
-          deviceId: null
+          deviceId: null,
+          deviceMode: "single"
         })
       });
     } catch (err) {
