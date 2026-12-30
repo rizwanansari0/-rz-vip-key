@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RZ SHADOW GAMER — Shadow Core Access</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
@@ -26,10 +27,8 @@
       min-height: 100vh;
       background-color: var(--bg-void);
       background-image:
-        radial-gradient(circle at 20% 15%, rgba(0, 212, 255, 0.12), transparent 40%),
-        radial-gradient(circle at 80% 85%, rgba(255, 46, 54, 0.10), transparent 42%),
-        linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+        radial-gradient(circle at 20% 15%, rgba(0, 212, 255, 0.16), transparent 42%),
+        radial-gradient(circle at 80% 85%, rgba(255, 46, 54, 0.14), transparent 44%);
       background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
       color: #f1f5f9;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -151,19 +150,91 @@
     .terminal-scroll::-webkit-scrollbar { width: 5px; }
     .terminal-scroll::-webkit-scrollbar-track { background: transparent; }
     .terminal-scroll::-webkit-scrollbar-thumb { background: rgba(0, 212, 255, 0.3); border-radius: 9999px; }
+
+    @keyframes gridDrift {
+      0% { background-position: 0 0, 0 0, 0 0, 0 0; }
+      100% { background-position: 0 0, 0 0, 36px 36px, 36px 36px; }
+    }
+
+    @property --rgb-angle {
+      syntax: '<angle>';
+      initial-value: 0deg;
+      inherits: false;
+    }
+    @keyframes rgbSpin {
+      to { --rgb-angle: 360deg; }
+    }
+    .logo-ring {
+      background: conic-gradient(from var(--rgb-angle), #00d4ff, #ff2e36, #ff7a00, #00e676, #00d4ff);
+      animation: rgbSpin 4.5s linear infinite;
+    }
+    .main-card {
+      position: relative;
+      transition: box-shadow 0.3s ease;
+    }
+    main.main-card::before { display: none; }
+    .modal-card::before, .main-card::before {
+      content: "";
+      position: absolute;
+      inset: -1.5px;
+      border-radius: 1.55rem;
+      padding: 1.5px;
+      background: conic-gradient(from var(--rgb-angle), rgba(0,212,255,0.65), transparent 28%, rgba(255,46,54,0.65) 50%, transparent 78%, rgba(255,122,0,0.55) 95%, rgba(0,212,255,0.65));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      animation: rgbSpin 7s linear infinite;
+      pointer-events: none;
+    }
+
+    .step-pill {
+      transition: all 0.25s ease;
+    }
+    .step-active {
+      background: rgba(0, 212, 255, 0.16);
+      border-color: rgba(0, 212, 255, 0.7);
+      color: #e0f2fe;
+      box-shadow: 0 0 14px rgba(0, 212, 255, 0.28);
+    }
+    .step-done {
+      background: rgba(0, 230, 118, 0.14);
+      border-color: rgba(0, 230, 118, 0.6);
+      color: #bbf7d0;
+    }
+
+    .social-pill {
+      transition: transform 0.2s cubic-bezier(0.22,1,0.36,1), box-shadow 0.25s ease, border-color 0.2s ease;
+    }
+    .social-pill:hover {
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+    }
+    .term-cursor {
+      display: inline-block;
+      width: 6px;
+      height: 12px;
+      background: #00d4ff;
+      vertical-align: middle;
+      margin-left: 3px;
+      animation: blinkCur 0.85s step-end infinite;
+    }
+    @keyframes blinkCur { 50% { opacity: 0; } }
   </style>
 </head>
-<body class="flex flex-col items-center justify-between px-4 py-6 sm:py-10 relative">
+<body class="flex flex-col items-center justify-between min-h-screen w-full px-4 py-4 sm:py-6 relative">
   <canvas id="bg-canvas"></canvas>
 
   <!-- Top Utility Bar (No Settings Icon!) -->
-  <div class="relative z-10 w-full max-w-lg flex items-center justify-between gap-2 mb-4">
+  <div class="relative z-10 w-full max-w-xl flex items-center justify-between gap-2 mb-3">
     <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-cyan-500/25 text-xs font-medium text-cyan-300">
       <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
       <span id="status-pill-text">Server Online</span>
     </div>
 
     <div class="flex items-center gap-2">
+      <button id="sound-toggle-btn" type="button" title="Toggle Sound" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-900/85 border border-slate-700/80 hover:border-cyan-400/50 text-xs font-medium text-cyan-300 cursor-pointer transition">
+        <span id="sound-icon">🔊</span>
+      </button>
       <select id="lang-select" aria-label="Language" class="bg-slate-900/85 text-slate-200 border border-slate-700/80 hover:border-cyan-400/50 rounded-full px-3 py-1.5 text-xs font-medium outline-none cursor-pointer">
         <option value="en">English</option>
         <option value="hi">Hinglish</option>
@@ -173,7 +244,7 @@
   </div>
 
   <!-- Main Access Card -->
-  <main class="relative z-10 w-full max-w-lg main-card rounded-3xl p-5 sm:p-7">
+  <main class="relative z-10 w-full max-w-xl flex-1 flex flex-col justify-center py-2 sm:py-4">
     <!-- Logo & Brand Header -->
     <div class="flex flex-col items-center text-center">
       <div class="logo-ring w-28 h-28 sm:w-32 sm:h-32 mb-4">
@@ -187,15 +258,7 @@
         <span class="bg-gradient-to-r from-[#00d4ff] via-sky-300 to-[#00a6ff] bg-clip-text text-transparent"> SHADOW GAMER</span>
       </h1>
 
-      <p id="brand-subtitle" class="text-slate-300 text-xs sm:text-sm tracking-[0.2em] uppercase mt-1.5 font-medium">
-        Shadow Core Access
-      </p>
 
-      <div class="mt-3 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-r from-red-500/15 via-amber-500/15 to-cyan-500/15 border border-cyan-400/35 text-[11px] font-bold tracking-[0.18em] text-cyan-200 uppercase">
-        <span class="text-amber-400">◆</span>
-        <span id="exclusive-badge">VIP EXCLUSIVE</span>
-        <span class="text-amber-400">◆</span>
-      </div>
 
       <!-- Security Status Pills -->
       <div class="grid grid-cols-2 gap-2.5 w-full mt-5">
@@ -217,10 +280,32 @@
       <div class="flex-1 h-px bg-gradient-to-r from-transparent via-red-500/35 to-transparent"></div>
     </div>
 
+    <!-- Maintenance Mode Banner (controlled live from Admin Panel) -->
+    <div id="maintenance-banner" class="hidden rounded-2xl bg-amber-500/15 border border-amber-400/50 p-4 mb-4 text-center space-y-1.5">
+      <p class="text-xs font-bold tracking-wider uppercase text-amber-300">🛠️ Server Under Maintenance</p>
+      <p id="maintenance-text" class="text-xs text-slate-200 leading-relaxed">Server Under Maintenance — Update Coming Soon!</p>
+    </div>
+
     <!-- Anti-Bypass Denied Banner (hidden unless bypass attempt detected) -->
     <div id="bypass-banner" class="hidden denied-box rounded-2xl p-3.5 mb-4 text-center space-y-1.5">
       <p id="bypass-title" class="text-xs font-bold tracking-wider uppercase text-red-300">🚫 Access Denied — Bypass Detected</p>
       <p id="bypass-desc" class="text-[11px] text-slate-300">Please complete verification through Generate Access first.</p>
+    </div>
+
+    <!-- 3-Step Visual Progress Tracker -->
+    <div class="grid grid-cols-3 gap-1.5 mb-4 text-[10px] font-bold text-center">
+      <div id="step-1" class="step-pill step-active rounded-xl border border-slate-700/80 bg-slate-900/70 py-2 px-1.5 text-slate-400">
+        <div class="text-cyan-300 mb-0.5">1</div>
+        <div>Click Generate</div>
+      </div>
+      <div id="step-2" class="step-pill rounded-xl border border-slate-700/80 bg-slate-900/70 py-2 px-1.5 text-slate-400">
+        <div class="mb-0.5">2</div>
+        <div>Complete vplink</div>
+      </div>
+      <div id="step-3" class="step-pill rounded-xl border border-slate-700/80 bg-slate-900/70 py-2 px-1.5 text-slate-400">
+        <div class="mb-0.5">3</div>
+        <div>Copy Key</div>
+      </div>
     </div>
 
     <!-- Dynamic Key Action Stage -->
@@ -321,18 +406,11 @@
       </div>
     </section>
 
-    <!-- Bottom Strip -->
-    <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-      <button id="toggle-announce-btn" type="button" class="inline-flex items-center gap-1.5 hover:text-cyan-300 transition cursor-pointer">
-        <span>📢</span>
-        <span id="announce-link-text">Official Announcement</span>
-      </button>
-      <span id="validity-badge" class="font-mono-code text-cyan-300/90">12H ACCESS</span>
-    </div>
+
   </main>
 
   <!-- Footer (Clean public footer — no Admin link!) -->
-  <footer class="relative z-10 w-full max-w-lg text-center mt-5 text-[11px] text-slate-500 px-1">
+  <footer class="relative z-10 w-full max-w-xl text-center mt-4 text-[11px] text-slate-500 px-1">
     <span>© 2026 <strong class="text-slate-300">RZ SHADOW GAMER</strong> · Shadow Core</span>
   </footer>
 
@@ -411,52 +489,52 @@
   </div>
 
   <!-- Admin Control Panel Modal (Unlocked Only After Login) -->
-  <div id="admin-panel-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
-    <div class="main-card rounded-3xl max-w-lg w-full p-5 sm:p-6 relative max-h-[92vh] overflow-y-auto terminal-scroll border-emerald-400/40">
+  <div id="admin-panel-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4">
+    <div class="main-card rounded-3xl max-w-xl w-full p-5 sm:p-6 relative max-h-[92vh] overflow-y-auto terminal-scroll border-emerald-400/40">
       <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
         <div>
           <h2 class="font-display text-sm font-bold text-emerald-300 tracking-wider">⚡ ADMIN PANEL</h2>
           <p class="text-[10px] text-slate-400">Signed in as <span id="admin-name-badge" class="text-cyan-300 font-semibold">rzshadowgamer</span></p>
         </div>
         <div class="flex items-center gap-2">
-          <button id="admin-logout-btn" type="button" class="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-400/35 text-red-200 text-[10px] font-semibold cursor-pointer">Logout</button>
+          <button id="admin-logout-btn" type="button" class="px-3 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-400/35 text-red-200 text-[11px] font-semibold cursor-pointer">Logout</button>
           <button id="close-panel-btn" type="button" aria-label="Close" class="text-slate-400 hover:text-white text-xl leading-none cursor-pointer">✕</button>
         </div>
       </div>
 
-      <!-- Admin Tabs -->
-      <div class="grid grid-cols-2 gap-2 mb-4">
-        <button id="tab-keys-btn" type="button" class="py-2 px-3 rounded-xl text-xs font-bold bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 cursor-pointer transition">
-          🔑 Keys &amp; Stats
+      <!-- Admin 3-Tab Navigation -->
+      <div class="grid grid-cols-3 gap-1.5 mb-4">
+        <button id="tab-keys-btn" type="button" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 cursor-pointer transition">
+          Keys &amp; Stats
         </button>
-        <button id="tab-settings-btn" type="button" class="py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 border border-slate-700 text-slate-300 hover:border-cyan-500/40 cursor-pointer transition">
-          ⚙ Site Settings
+        <button id="tab-bans-btn" type="button" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-900 border border-slate-700 text-slate-300 hover:border-red-500/40 cursor-pointer transition">
+          Banned Devices
+        </button>
+        <button id="tab-settings-btn" type="button" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-slate-900 border border-slate-700 text-slate-300 hover:border-cyan-500/40 cursor-pointer transition">
+          Site Settings
         </button>
       </div>
 
-      <!-- TAB 1: Direct Key Generator + Live Stats (No vplink.in!) -->
+      <!-- TAB 1: Keys & Live Stats -->
       <div id="admin-tab-keys" class="space-y-4 text-xs">
-        <!-- Live Stats Cards -->
         <div class="grid grid-cols-3 gap-2">
           <div class="rounded-xl bg-slate-950/90 border border-slate-700/80 p-2.5 text-center">
             <div class="text-[10px] text-slate-400 uppercase tracking-wider">Total Keys</div>
             <div id="stat-total" class="font-display text-lg font-bold text-white mt-0.5">0</div>
           </div>
           <div class="rounded-xl bg-emerald-500/10 border border-emerald-400/35 p-2.5 text-center">
-            <div class="text-[10px] text-emerald-300 uppercase tracking-wider">Active</div>
+            <div class="text-[10px] text-emerald-300 uppercase tracking-wider">Active Keys</div>
             <div id="stat-active" class="font-display text-lg font-bold text-emerald-300 mt-0.5">0</div>
           </div>
           <div class="rounded-xl bg-red-500/10 border border-red-400/35 p-2.5 text-center">
-            <div class="text-[10px] text-red-300 uppercase tracking-wider">Expired</div>
+            <div class="text-[10px] text-red-300 uppercase tracking-wider">Expired Keys</div>
             <div id="stat-expired" class="font-display text-lg font-bold text-red-300 mt-0.5">0</div>
           </div>
         </div>
 
-        <!-- Direct Key Generator Form -->
+        <!-- Direct Key Generator (No vplink.in!) -->
         <div class="rounded-2xl bg-slate-950/75 border border-cyan-500/25 p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-cyan-300 text-xs">⚡ Direct Key Generator (No vplink.in)</span>
-          </div>
+          <div class="font-bold text-cyan-300 text-xs">⚡ Direct Key Generator (No vplink.in Required)</div>
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
@@ -473,35 +551,98 @@
           </div>
 
           <div>
-            <label for="adm-custom-key" class="block text-slate-300 font-semibold mb-1">Custom Key (Optional — khali = auto random)</label>
-            <input id="adm-custom-key" type="text" placeholder="e.g. RZ-VIP-30DAYS" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2 text-slate-100 font-mono-code outline-none" />
+            <label for="adm-custom-key" class="block text-slate-300 font-semibold mb-1">Custom Key Name (Optional — leave blank for random key)</label>
+            <input id="adm-custom-key" type="text" placeholder="Example: RZ-VIP-30DAYS" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2 text-slate-100 font-mono-code outline-none" />
           </div>
 
           <button id="adm-gen-btn" type="button" class="btn-cyber w-full py-2.5 px-4 rounded-xl text-white font-display font-bold text-xs tracking-wider uppercase cursor-pointer">
             Generate Direct Key
           </button>
 
-          <!-- Newly Generated Direct Key Display -->
           <div id="adm-new-key-box" class="hidden rounded-xl bg-emerald-500/15 border border-emerald-400/45 p-2.5 flex items-center justify-between gap-2">
             <span id="adm-new-key-text" class="font-mono-code text-sm font-bold text-emerald-200 tracking-wider select-all break-all">RZ-XXXX-XXXX</span>
-            <button id="adm-copy-new-btn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] cursor-pointer shrink-0">COPY</button>
+            <button id="adm-copy-new-btn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] cursor-pointer shrink-0">Copy Key</button>
           </div>
         </div>
 
-        <!-- Keys List -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-slate-300">All Keys</span>
-            <button id="adm-refresh-stats-btn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] font-semibold cursor-pointer">↻ Refresh</button>
+        <!-- Search + Filter + Bulk Cleanup -->
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-slate-200">Manage All Keys</span>
+            <div class="flex items-center gap-1.5">
+              <button id="adm-del-expired-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-red-200 text-[10px] font-bold cursor-pointer">Delete All Expired Keys</button>
+              <button id="adm-refresh-stats-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 text-[10px] font-bold cursor-pointer">Refresh Stats</button>
+            </div>
           </div>
-          <div id="adm-keys-list" class="space-y-2 max-h-52 overflow-y-auto terminal-scroll pr-1">
+
+          <input id="adm-search-input" type="search" placeholder="Search keys or device ID..." class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2 text-xs text-slate-100 outline-none" />
+
+          <div class="flex flex-wrap gap-1.5" id="adm-filter-bar">
+            <button type="button" data-filter="all" class="adm-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 cursor-pointer">All Keys</button>
+            <button type="button" data-filter="active" class="adm-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 border border-slate-700 text-slate-300 cursor-pointer">Active</button>
+            <button type="button" data-filter="expired" class="adm-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 border border-slate-700 text-slate-300 cursor-pointer">Expired</button>
+            <button type="button" data-filter="single" class="adm-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 border border-slate-700 text-slate-300 cursor-pointer">1 Device</button>
+            <button type="button" data-filter="unlimited" class="adm-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold bg-slate-900 border border-slate-700 text-slate-300 cursor-pointer">Unlimited Devices</button>
+          </div>
+
+          <div id="adm-keys-list" class="space-y-2 max-h-60 overflow-y-auto terminal-scroll pr-1">
             <p class="text-slate-400 text-[11px] text-center py-3">Loading stats...</p>
           </div>
         </div>
       </div>
 
-      <!-- TAB 2: Site Settings -->
+      <!-- TAB 2: Global Device Ban List -->
+      <div id="admin-tab-bans" class="hidden space-y-4 text-xs">
+        <div class="rounded-2xl bg-slate-950/75 border border-red-500/30 p-3.5 space-y-2.5">
+          <div class="font-bold text-red-300 text-xs">🚫 Ban a Device Globally</div>
+          <div>
+            <label for="adm-ban-device-id" class="block text-slate-300 font-semibold mb-1">Device ID</label>
+            <input id="adm-ban-device-id" type="text" placeholder="Enter Device ID to block" class="w-full bg-slate-900 border border-slate-700 focus:border-red-400 rounded-xl px-3 py-2 text-slate-100 font-mono-code outline-none" />
+          </div>
+          <div>
+            <label for="adm-ban-reason" class="block text-slate-300 font-semibold mb-1">Reason (Optional)</label>
+            <input id="adm-ban-reason" type="text" placeholder="Example: Bypass attempt or spam" class="w-full bg-slate-900 border border-slate-700 focus:border-red-400 rounded-xl px-3 py-2 text-slate-100 outline-none" />
+          </div>
+          <button id="adm-ban-submit-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider cursor-pointer transition">
+            Ban Device
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-200">Banned Devices List</span>
+            <button id="adm-refresh-bans-btn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] font-bold cursor-pointer">Refresh List</button>
+          </div>
+          <div id="adm-bans-list" class="space-y-2 max-h-60 overflow-y-auto terminal-scroll pr-1">
+            <p class="text-slate-400 text-[11px] text-center py-3">No banned devices.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Site Settings (Maintenance Mode + Live Announcement + Links) -->
       <div id="admin-tab-settings" class="hidden space-y-3 text-xs">
+        <div class="rounded-2xl bg-slate-950/75 border border-amber-500/30 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-amber-300">🛠️ Maintenance Mode</div>
+              <div class="text-[10px] text-slate-400">Temporarily pause public key generation during app updates.</div>
+            </div>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+              <input id="cfg-maintenance" type="checkbox" class="w-4 h-4 accent-amber-400 cursor-pointer" />
+              <span id="cfg-maintenance-label" class="font-bold text-slate-300 text-[11px]">Off</span>
+            </label>
+          </div>
+          <div>
+            <label for="cfg-maintenance-msg" class="block text-slate-300 font-semibold mb-1">Maintenance Message</label>
+            <input id="cfg-maintenance-msg" type="text" placeholder="Server Under Maintenance — Update Coming Soon!" class="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-slate-100 outline-none" />
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-950/75 border border-cyan-500/25 p-3.5 space-y-2">
+          <label for="cfg-announcement-text" class="block font-bold text-cyan-300">📢 Live Announcement Text (Popup Message)</label>
+          <textarea id="cfg-announcement-text" rows="2" placeholder="Join our official Telegram, YouTube & Instagram for new updates, free VIP keys, and app news!" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2 text-slate-100 outline-none resize-none"></textarea>
+        </div>
+
         <div>
           <label for="cfg-vplink" class="block text-slate-300 font-semibold mb-1">vplink.in Fallback URL</label>
           <input id="cfg-vplink" type="url" placeholder="https://vplink.in/Z6pzuM" class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2 text-slate-100 outline-none" />
@@ -531,7 +672,7 @@
             <input id="cfg-fixed" type="text" value="RZ-VIP-2026" class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2 text-slate-100 font-mono-code outline-none" />
           </div>
           <div>
-            <label for="cfg-wait" class="block text-slate-300 font-semibold mb-1">Anti-Bypass Wait (sec)</label>
+            <label for="cfg-wait" class="block text-slate-300 font-semibold mb-1">Anti-Bypass Wait (Seconds)</label>
             <input id="cfg-wait" type="number" min="0" max="120" value="15" class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2 text-slate-100 outline-none" />
           </div>
         </div>
@@ -553,7 +694,7 @@
 
         <div class="grid grid-cols-2 gap-2.5 pt-2">
           <button id="save-cfg-btn" type="button" class="py-2.5 px-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs cursor-pointer transition">
-            Save &amp; Apply
+            Save &amp; Apply Settings
           </button>
           <button id="download-cfg-btn" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer transition">
             Download index.html
@@ -692,11 +833,26 @@
     function logLine(msg, color = "text-slate-300") {
       const box = document.getElementById("terminal-logs");
       if (!box) return;
+      box.querySelectorAll(".term-cursor").forEach(c => c.remove());
       const line = document.createElement("div");
       line.className = color;
-      line.innerHTML = `<span class="text-slate-500">[${timeStamp()}]</span> ${msg}`;
+      const ts = document.createElement("span");
+      ts.className = "text-slate-500";
+      ts.textContent = `[${timeStamp()}] `;
+      const txt = document.createElement("span");
+      const cur = document.createElement("span");
+      cur.className = "term-cursor";
+      line.appendChild(ts);
+      line.appendChild(txt);
+      line.appendChild(cur);
       box.appendChild(line);
-      box.scrollTop = box.scrollHeight;
+      let i = 0;
+      const timer = setInterval(() => {
+        i += 2;
+        txt.textContent = msg.slice(0, i);
+        box.scrollTop = box.scrollHeight;
+        if (i >= msg.length) clearInterval(timer);
+      }, 14);
     }
 
     function showToast(text) {
@@ -734,10 +890,76 @@
       return `${prefix}-${randomCode(4)}-${randomCode(4)}`;
     }
 
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playCyberSound(type = "click") {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        if (type === "unlock") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.18);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.start(now); osc.stop(now + 0.32);
+        } else if (type === "copy") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(760, now);
+          osc.frequency.exponentialRampToValueAtTime(1120, now + 0.1);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now); osc.stop(now + 0.18);
+        } else {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(640, now + 0.06);
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.start(now); osc.stop(now + 0.1);
+        }
+      } catch {}
+    }
+
+    function launchSparkBurst() {
+      if (typeof confetti !== "function") return;
+      try {
+        confetti({
+          particleCount: 55,
+          spread: 68,
+          origin: { y: 0.6 },
+          colors: ["#00d4ff", "#ff2e36", "#ff7a00", "#00e676", "#ffffff"]
+        });
+      } catch {}
+    }
+
+    function updateStepTracker(stage) {
+      const s1 = document.getElementById("step-1");
+      const s2 = document.getElementById("step-2");
+      const s3 = document.getElementById("step-3");
+      if (!s1 || !s2 || !s3) return;
+      const base = "step-pill rounded-xl border border-slate-700/80 bg-slate-900/70 py-2 px-1.5 text-slate-400";
+      s1.className = base + (stage === "generate" ? " step-active" : " step-done");
+      s2.className = base + (stage === "unlock" ? " step-active" : (stage === "key" ? " step-done" : ""));
+      s3.className = base + (stage === "key" ? " step-active" : "");
+    }
+
     function setStage(stage) {
       document.getElementById("stage-generate").classList.toggle("hidden", stage !== "generate");
       document.getElementById("stage-unlock").classList.toggle("hidden", stage !== "unlock");
       document.getElementById("stage-key").classList.toggle("hidden", stage !== "key");
+      updateStepTracker(stage);
+      if (stage === "key") {
+        playCyberSound("unlock");
+        launchSparkBurst();
+      }
     }
 
     function startCountdown(expiresAt) {
@@ -767,8 +989,6 @@
       const hrs = Math.max(1, parseInt(config.validHours, 10) || 12);
 
       document.getElementById("status-pill-text").textContent = t.statusOnline;
-      document.getElementById("brand-subtitle").textContent = t.subtitle;
-      document.getElementById("exclusive-badge").textContent = t.badge;
       document.getElementById("generate-btn-text").textContent = t.genBtn;
       document.getElementById("progress-label").textContent = t.routing;
       document.getElementById("handshake-text").textContent = t.handshake;
@@ -778,11 +998,9 @@
       document.getElementById("key-valid-note").textContent = t.validNote(hrs);
       document.getElementById("reset-key-btn").textContent = t.newKey;
       document.getElementById("join-label").textContent = t.channels;
-      document.getElementById("announce-link-text").textContent = t.announce;
       document.getElementById("modal-announce-tag").textContent = t.announce;
       document.getElementById("modal-announce-desc").textContent = t.announceDesc;
       document.getElementById("close-announce-later").textContent = t.later;
-      document.getElementById("validity-badge").textContent = t.validBadge(hrs);
       document.getElementById("bypass-title").textContent = t.bypassTitle;
       document.getElementById("bypass-desc").textContent = t.bypassDesc;
 
@@ -826,26 +1044,42 @@
       document.getElementById("cfg-tg").value = config.telegramUrl || "";
       document.getElementById("cfg-yt").value = config.youtubeUrl || "";
       document.getElementById("cfg-ig").value = config.instagramUrl || "";
+      document.getElementById("cfg-maintenance").checked = Boolean(liveSettings.maintenance);
+      document.getElementById("cfg-maintenance-label").textContent = liveSettings.maintenance ? "ON" : "Off";
+      document.getElementById("cfg-maintenance-msg").value = liveSettings.maintenanceMessage || "";
+      document.getElementById("cfg-announcement-text").value = liveSettings.announcementText || "";
       toggleKeyModeFields();
       document.getElementById("admin-panel-modal").classList.remove("hidden");
       switchAdminTab("keys");
     }
 
     const STORAGE_KEY_LOCAL_KEYS = "rz_shadow_admin_local_keys";
+    const STORAGE_KEY_LOCAL_BANS = "rz_shadow_admin_local_bans";
+    const STORAGE_KEY_LIVE_SETTINGS = "rz_shadow_live_settings";
+
+    let cachedKeys = [];
+    let cachedBans = [];
+    let activeFilter = "all";
+    let liveSettings = {
+      maintenance: false,
+      maintenanceMessage: "Server Under Maintenance — Update Coming Soon!",
+      announcementText: ""
+    };
 
     function switchAdminTab(tab) {
       const isKeys = tab === "keys";
+      const isBans = tab === "bans";
+      const isSettings = tab === "settings";
       document.getElementById("admin-tab-keys").classList.toggle("hidden", !isKeys);
-      document.getElementById("admin-tab-settings").classList.toggle("hidden", isKeys);
-      const kb = document.getElementById("tab-keys-btn");
-      const sb = document.getElementById("tab-settings-btn");
-      kb.className = isKeys
-        ? "py-2 px-3 rounded-xl text-xs font-bold bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 cursor-pointer transition"
-        : "py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 border border-slate-700 text-slate-300 hover:border-cyan-500/40 cursor-pointer transition";
-      sb.className = !isKeys
-        ? "py-2 px-3 rounded-xl text-xs font-bold bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 cursor-pointer transition"
-        : "py-2 px-3 rounded-xl text-xs font-bold bg-slate-900 border border-slate-700 text-slate-300 hover:border-cyan-500/40 cursor-pointer transition";
-      if (isKeys) fetchStats();
+      document.getElementById("admin-tab-bans").classList.toggle("hidden", !isBans);
+      document.getElementById("admin-tab-settings").classList.toggle("hidden", !isSettings);
+
+      const base = "py-2 px-2 rounded-xl text-[11px] font-bold cursor-pointer transition ";
+      document.getElementById("tab-keys-btn").className = base + (isKeys ? "bg-cyan-500/20 border border-cyan-400/60 text-cyan-200" : "bg-slate-900 border border-slate-700 text-slate-300");
+      document.getElementById("tab-bans-btn").className = base + (isBans ? "bg-red-500/20 border border-red-400/60 text-red-200" : "bg-slate-900 border border-slate-700 text-slate-300");
+      document.getElementById("tab-settings-btn").className = base + (isSettings ? "bg-emerald-500/20 border border-emerald-400/60 text-emerald-200" : "bg-slate-900 border border-slate-700 text-slate-300");
+
+      if (isKeys || isBans) fetchStats();
     }
 
     function adminHeaders() {
@@ -860,69 +1094,144 @@
     function saveLocalKeys(arr) {
       safeSet(STORAGE_KEY_LOCAL_KEYS, JSON.stringify(arr));
     }
+    function loadLocalBans() {
+      try { return JSON.parse(safeGet(STORAGE_KEY_LOCAL_BANS) || "[]"); } catch { return []; }
+    }
+    function saveLocalBans(arr) {
+      safeSet(STORAGE_KEY_LOCAL_BANS, JSON.stringify(arr));
+    }
 
-    function renderKeysAndStats(keys) {
+    function applyLiveSettingsToPublicUI() {
+      const banner = document.getElementById("maintenance-banner");
+      const genBtn = document.getElementById("generate-btn");
+      const pill = document.getElementById("status-pill-text");
+      if (liveSettings.maintenance) {
+        banner.classList.remove("hidden");
+        document.getElementById("maintenance-text").textContent = liveSettings.maintenanceMessage || "Server Under Maintenance — Update Coming Soon!";
+        genBtn.disabled = true;
+        pill.textContent = "Maintenance";
+      } else {
+        banner.classList.add("hidden");
+        genBtn.disabled = false;
+        const lang = document.getElementById("lang-select").value || "en";
+        pill.textContent = (I18N[lang] || I18N.en).statusOnline;
+      }
+
+      if (liveSettings.announcementText && liveSettings.announcementText.trim()) {
+        document.getElementById("modal-announce-desc").textContent = liveSettings.announcementText.trim();
+      }
+    }
+
+    async function loadPublicLiveSettings() {
+      const cached = safeGet(STORAGE_KEY_LIVE_SETTINGS);
+      if (cached) {
+        try { liveSettings = Object.assign({}, liveSettings, JSON.parse(cached)); } catch {}
+      }
+      applyLiveSettingsToPublicUI();
+
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const res = await fetch("/api/settings");
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok && data.settings) {
+              liveSettings = Object.assign({}, liveSettings, data.settings);
+              safeSet(STORAGE_KEY_LIVE_SETTINGS, JSON.stringify(liveSettings));
+              applyLiveSettingsToPublicUI();
+            }
+          }
+        } catch {}
+      }
+    }
+
+    function renderFilteredKeys() {
       const now = Date.now();
-      let total = 0, active = 0, expired = 0;
+      const query = (document.getElementById("adm-search-input").value || "").trim().toLowerCase();
       const listEl = document.getElementById("adm-keys-list");
 
-      if (!Array.isArray(keys) || keys.length === 0) {
-        document.getElementById("stat-total").textContent = "0";
-        document.getElementById("stat-active").textContent = "0";
-        document.getElementById("stat-expired").textContent = "0";
-        listEl.innerHTML = '<p class="text-slate-400 text-[11px] text-center py-3">No keys yet. Generate your first direct key above!</p>';
+      let total = 0, active = 0, expired = 0;
+      cachedKeys.forEach(item => {
+        total++;
+        const isExp = item.isExpired || (item.expiresAt && now > Number(item.expiresAt));
+        if (isExp) expired++; else active++;
+      });
+
+      document.getElementById("stat-total").textContent = String(total);
+      document.getElementById("stat-active").textContent = String(active);
+      document.getElementById("stat-expired").textContent = String(expired);
+
+      const filtered = cachedKeys.filter(item => {
+        const isExp = item.isExpired || (item.expiresAt && now > Number(item.expiresAt));
+        const mode = item.deviceMode === "unlimited" ? "unlimited" : "single";
+        if (activeFilter === "active" && isExp) return false;
+        if (activeFilter === "expired" && !isExp) return false;
+        if (activeFilter === "single" && mode !== "single") return false;
+        if (activeFilter === "unlimited" && mode !== "unlimited") return false;
+        if (query) {
+          const hay = `${item.key || ""} ${item.deviceId || ""}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<p class="text-slate-400 text-[11px] text-center py-3">No matching keys found.</p>';
         return;
       }
 
       listEl.innerHTML = "";
-      keys.forEach(item => {
-        total++;
+      filtered.forEach(item => {
         const isExp = item.isExpired || (item.expiresAt && now > Number(item.expiresAt));
-        if (isExp) expired++; else active++;
-
         const hrsLeft = Math.max(0, Math.round((Number(item.expiresAt) - now) / 3600000));
         const daysLeft = (hrsLeft / 24).toFixed(1);
         const mode = item.deviceMode === "unlimited" ? "unlimited" : "single";
 
         const row = document.createElement("div");
-        row.className = "rounded-xl bg-slate-950/90 border border-slate-800 p-2.5 flex items-center justify-between gap-2";
+        row.className = "rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2";
 
         const info = document.createElement("div");
-        info.className = "min-w-0";
         info.innerHTML = `
-          <div class="font-mono-code text-xs font-bold text-cyan-200 truncate">${item.key}</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">${isExp ? "Expired" : `${daysLeft}d (${hrsLeft}h) left`} · ${item.source === "admin" ? "Admin Direct" : "vplink.in"}</div>
-          <div class="flex flex-wrap gap-1 mt-1">
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${mode === "unlimited" ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}">
-              ${mode === "unlimited" ? "UNLIMITED" : (item.deviceId ? "1 DEVICE (LOCKED)" : "1 DEVICE (OPEN)")}
+          <div class="font-mono-code text-xs font-bold text-cyan-200 break-all">${item.key}</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">${isExp ? "Expired" : `${daysLeft} days (${hrsLeft} hours) left`} · ${item.source === "admin" ? "Admin Direct" : "vplink.in"}</div>
+          ${item.deviceId ? `<div class="text-[10px] text-slate-500 font-mono-code mt-0.5 break-all">Device: ${item.deviceId}</div>` : ""}
+          <div class="flex flex-wrap gap-1 mt-1.5">
+            <span class="px-2 py-0.5 rounded text-[9px] font-bold ${mode === "unlimited" ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}">
+              ${mode === "unlimited" ? "UNLIMITED DEVICES" : (item.deviceId ? "1 DEVICE (LOCKED)" : "1 DEVICE (OPEN)")}
             </span>
-            ${isExp ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-500/20 text-red-300">EXPIRED</span>' : ""}
+            ${isExp ? '<span class="px-2 py-0.5 rounded text-[9px] font-bold bg-red-500/20 text-red-300">EXPIRED</span>' : ""}
           </div>
         `;
 
         const btns = document.createElement("div");
-        btns.className = "flex items-center gap-1.5 shrink-0";
+        btns.className = "flex flex-wrap items-center gap-1.5";
+
+        const cBtn = document.createElement("button");
+        cBtn.type = "button";
+        cBtn.textContent = "Copy Key";
+        cBtn.className = "px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold cursor-pointer";
+        cBtn.addEventListener("click", () => copyText(item.key));
+        btns.appendChild(cBtn);
 
         if (mode === "single" && item.deviceId) {
           const rBtn = document.createElement("button");
           rBtn.type = "button";
-          rBtn.textContent = "Reset";
-          rBtn.className = "px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-[10px] font-bold cursor-pointer";
+          rBtn.textContent = "Reset Device";
+          rBtn.className = "px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-[10px] font-bold cursor-pointer";
           rBtn.addEventListener("click", () => adminResetDevice(item.key));
           btns.appendChild(rBtn);
-        }
 
-        const cBtn = document.createElement("button");
-        cBtn.type = "button";
-        cBtn.textContent = "Copy";
-        cBtn.className = "px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold cursor-pointer";
-        cBtn.addEventListener("click", () => copyText(item.key));
-        btns.appendChild(cBtn);
+          const bBtn = document.createElement("button");
+          bBtn.type = "button";
+          bBtn.textContent = "Ban Device";
+          bBtn.className = "px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-[10px] font-bold cursor-pointer";
+          bBtn.addEventListener("click", () => adminBanDevice(item.deviceId, `Banned from key ${item.key}`));
+          btns.appendChild(bBtn);
+        }
 
         const dBtn = document.createElement("button");
         dBtn.type = "button";
-        dBtn.textContent = "Del";
-        dBtn.className = "px-2 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-red-200 text-[10px] font-bold cursor-pointer";
+        dBtn.textContent = "Delete";
+        dBtn.className = "px-2.5 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-red-200 text-[10px] font-bold cursor-pointer";
         dBtn.addEventListener("click", () => adminDeleteKey(item.key));
         btns.appendChild(dBtn);
 
@@ -930,29 +1239,55 @@
         row.appendChild(btns);
         listEl.appendChild(row);
       });
+    }
 
-      document.getElementById("stat-total").textContent = String(total);
-      document.getElementById("stat-active").textContent = String(active);
-      document.getElementById("stat-expired").textContent = String(expired);
+    function renderBansList() {
+      const el = document.getElementById("adm-bans-list");
+      if (!Array.isArray(cachedBans) || cachedBans.length === 0) {
+        el.innerHTML = '<p class="text-slate-400 text-[11px] text-center py-3">No banned devices.</p>';
+        return;
+      }
+      el.innerHTML = "";
+      cachedBans.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "rounded-xl bg-slate-950/90 border border-red-500/30 p-3 flex items-center justify-between gap-2";
+        const info = document.createElement("div");
+        info.className = "min-w-0";
+        info.innerHTML = `
+          <div class="font-mono-code text-xs font-bold text-red-300 break-all">${item.id}</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">${item.reason || "Blocked by Admin"}</div>
+        `;
+        const uBtn = document.createElement("button");
+        uBtn.type = "button";
+        uBtn.textContent = "Unban Device";
+        uBtn.className = "px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-[10px] font-bold cursor-pointer shrink-0";
+        uBtn.addEventListener("click", () => adminUnbanDevice(item.id));
+        row.appendChild(info);
+        row.appendChild(uBtn);
+        el.appendChild(row);
+      });
     }
 
     async function fetchStats() {
-      const listEl = document.getElementById("adm-keys-list");
-      listEl.innerHTML = '<p class="text-slate-400 text-[11px] text-center py-3">Loading stats...</p>';
       if (window.location.protocol.startsWith("http")) {
         try {
           const res = await fetch("/api/admin-keys", { method: "GET", headers: adminHeaders() });
           if (res.ok) {
             const data = await res.json();
             if (data && data.ok) {
-              renderKeysAndStats(data.keys || []);
+              cachedKeys = data.keys || [];
+              cachedBans = data.bannedDevices || [];
+              renderFilteredKeys();
+              renderBansList();
               return;
             }
           }
         } catch {}
       }
-      // Local preview fallback
-      renderKeysAndStats(loadLocalKeys());
+      cachedKeys = loadLocalKeys();
+      cachedBans = loadLocalBans();
+      renderFilteredKeys();
+      renderBansList();
     }
 
     async function adminGenerateDirectKey() {
@@ -999,7 +1334,7 @@
       document.getElementById("adm-new-key-text").textContent = generated;
       document.getElementById("adm-new-key-box").classList.remove("hidden");
       showToast("Direct Key Generated!");
-      logLine(`ADMIN_KEY_CREATED: ${generated} (${days}d, ${deviceMode})`, "text-emerald-300");
+      logLine(`ADMIN_KEY_CREATED: ${generated} (${days} days, ${deviceMode})`, "text-emerald-300");
       fetchStats();
     }
 
@@ -1042,6 +1377,79 @@
       const arr = loadLocalKeys().filter(x => x.key !== key);
       saveLocalKeys(arr);
       showToast("Key Deleted!");
+      fetchStats();
+    }
+
+    async function adminDeleteAllExpired() {
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const res = await fetch("/api/admin-keys", {
+            method: "DELETE",
+            headers: adminHeaders(),
+            body: JSON.stringify({ mode: "expired" })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            showToast(`Deleted ${data.removed || 0} Expired Keys!`);
+            fetchStats();
+            return;
+          }
+        } catch {}
+      }
+      const now = Date.now();
+      const before = loadLocalKeys();
+      const after = before.filter(x => !(x.expiresAt && now > Number(x.expiresAt)));
+      saveLocalKeys(after);
+      showToast(`Deleted ${before.length - after.length} Expired Keys!`);
+      fetchStats();
+    }
+
+    async function adminBanDevice(deviceId, reason) {
+      const clean = String(deviceId || "").trim();
+      if (!clean) { showToast("Enter a Device ID!"); return; }
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const res = await fetch("/api/admin-keys", {
+            method: "POST",
+            headers: adminHeaders(),
+            body: JSON.stringify({ action: "ban", deviceId: clean, reason: reason || "Blocked by Admin" })
+          });
+          if (res.ok) {
+            showToast("Device Banned!");
+            document.getElementById("adm-ban-device-id").value = "";
+            document.getElementById("adm-ban-reason").value = "";
+            fetchStats();
+            return;
+          }
+        } catch {}
+      }
+      const bans = loadLocalBans().filter(b => b.id !== clean);
+      bans.unshift({ id: clean, reason: reason || "Blocked by Admin", bannedAt: Date.now() });
+      saveLocalBans(bans);
+      document.getElementById("adm-ban-device-id").value = "";
+      document.getElementById("adm-ban-reason").value = "";
+      showToast("Device Banned!");
+      fetchStats();
+    }
+
+    async function adminUnbanDevice(deviceId) {
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const res = await fetch("/api/admin-keys", {
+            method: "DELETE",
+            headers: adminHeaders(),
+            body: JSON.stringify({ action: "unban", deviceId })
+          });
+          if (res.ok) {
+            showToast("Device Unbanned!");
+            fetchStats();
+            return;
+          }
+        } catch {}
+      }
+      const bans = loadLocalBans().filter(b => b.id !== deviceId);
+      saveLocalBans(bans);
+      showToast("Device Unbanned!");
       fetchStats();
     }
 
@@ -1168,11 +1576,23 @@
 
     function onCopySuccess() {
       const lang = document.getElementById("lang-select").value || "en";
+      playCyberSound("copy");
       showToast((I18N[lang] || I18N.en).copied);
+      const cbtn = document.getElementById("copy-btn");
+      if (cbtn) {
+        const orig = cbtn.textContent;
+        cbtn.textContent = "✓ COPIED";
+        cbtn.classList.add("ring-2", "ring-emerald-200");
+        setTimeout(() => {
+          cbtn.textContent = orig;
+          cbtn.classList.remove("ring-2", "ring-emerald-200");
+        }, 1600);
+      }
       logLine("CLIPBOARD_COPY: access key copied", "text-emerald-300");
     }
 
     async function handleGenerateAccess() {
+      playCyberSound("click");
       document.getElementById("bypass-banner").classList.add("hidden");
       const btn = document.getElementById("generate-btn");
 
@@ -1402,10 +1822,14 @@
       });
 
       document.getElementById("lang-select").addEventListener("change", applyConfigToUI);
+      document.getElementById("sound-toggle-btn").addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById("sound-icon").textContent = soundEnabled ? "🔊" : "🔇";
+        if (soundEnabled) playCyberSound("click");
+      });
 
       // Announcement modal
       const announceModal = document.getElementById("announce-modal");
-      document.getElementById("toggle-announce-btn").addEventListener("click", () => announceModal.classList.remove("hidden"));
       document.getElementById("close-announce-x").addEventListener("click", () => announceModal.classList.add("hidden"));
       document.getElementById("close-announce-later").addEventListener("click", () => announceModal.classList.add("hidden"));
       announceModal.addEventListener("click", (e) => { if (e.target === announceModal) announceModal.classList.add("hidden"); });
@@ -1442,20 +1866,62 @@
         logLine("ADMIN_LOGOUT: session closed", "text-slate-400");
       });
 
-      document.getElementById("save-cfg-btn").addEventListener("click", () => {
+      document.getElementById("save-cfg-btn").addEventListener("click", async () => {
         config = readConfigFromModal();
         safeSet(STORAGE_KEY_CFG, JSON.stringify(config));
+        liveSettings = {
+          maintenance: document.getElementById("cfg-maintenance").checked,
+          maintenanceMessage: document.getElementById("cfg-maintenance-msg").value.trim() || "Server Under Maintenance — Update Coming Soon!",
+          announcementText: document.getElementById("cfg-announcement-text").value.trim()
+        };
+        safeSet(STORAGE_KEY_LIVE_SETTINGS, JSON.stringify(liveSettings));
         applyConfigToUI();
+        applyLiveSettingsToPublicUI();
+
+        if (window.location.protocol.startsWith("http")) {
+          try {
+            await fetch("/api/settings", {
+              method: "POST",
+              headers: adminHeaders(),
+              body: JSON.stringify(liveSettings)
+            });
+          } catch {}
+        }
+
         panelModal.classList.add("hidden");
-        showToast("Settings Saved!");
+        showToast("Settings Saved & Applied!");
         logLine("CONFIG_UPDATED: live settings applied", "text-cyan-300");
       });
 
       document.getElementById("download-cfg-btn").addEventListener("click", downloadStandaloneHtml);
+      loadPublicLiveSettings();
       document.getElementById("tab-keys-btn").addEventListener("click", () => switchAdminTab("keys"));
+      document.getElementById("tab-bans-btn").addEventListener("click", () => switchAdminTab("bans"));
       document.getElementById("tab-settings-btn").addEventListener("click", () => switchAdminTab("settings"));
       document.getElementById("adm-gen-btn").addEventListener("click", adminGenerateDirectKey);
       document.getElementById("adm-refresh-stats-btn").addEventListener("click", fetchStats);
+      document.getElementById("adm-refresh-bans-btn").addEventListener("click", fetchStats);
+      document.getElementById("adm-del-expired-btn").addEventListener("click", adminDeleteAllExpired);
+      document.getElementById("adm-search-input").addEventListener("input", renderFilteredKeys);
+      document.getElementById("adm-ban-submit-btn").addEventListener("click", () => {
+        adminBanDevice(
+          document.getElementById("adm-ban-device-id").value,
+          document.getElementById("adm-ban-reason").value
+        );
+      });
+      document.getElementById("cfg-maintenance").addEventListener("change", (e) => {
+        document.getElementById("cfg-maintenance-label").textContent = e.target.checked ? "ON" : "Off";
+      });
+      document.querySelectorAll(".adm-filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeFilter = btn.getAttribute("data-filter") || "all";
+          document.querySelectorAll(".adm-filter-btn").forEach(b => {
+            const active = b === btn;
+            b.className = "adm-filter-btn px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer " + (active ? "bg-cyan-500/20 border border-cyan-400/60 text-cyan-200" : "bg-slate-900 border border-slate-700 text-slate-300");
+          });
+          renderFilteredKeys();
+        });
+      });
       document.getElementById("adm-copy-new-btn").addEventListener("click", () => {
         copyText(document.getElementById("adm-new-key-text").textContent.trim());
       });
